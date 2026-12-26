@@ -748,7 +748,7 @@
   renderHero();
   resetAutoplay();
   renderRail('#featuredRail', games.filter(g => g.featured));
-  renderRail('#trendingRail', [...games].slice(3, 9));
+  renderRail('#trendingRail', [...games].reverse());
   renderCategories('#categoryGrid');
   renderCategories('#categoryGridPage');
   $('#filterRow').innerHTML = ['All games', ...categories]
@@ -789,7 +789,7 @@
       saved.has(id) ? saved.delete(id) : saved.add(id);
       syncLibrary();
       renderRail('#featuredRail', games.filter(g => g.featured));
-      renderRail('#trendingRail', [...games].slice(3, 9));
+      renderRail('#trendingRail', [...games].reverse());
       toast(saved.has(id) ? 'Saved to your library' : 'Removed from your library');
       route();
       return;
