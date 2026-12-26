@@ -12,6 +12,155 @@
   const saved = new Set(JSON.parse(localStorage.getItem('jtech-library') || '[]'));
   const gameById = id => games.find(g => g.id === id);
   const hasBuild = g => !!(g.webgl && g.webgl.loaderUrl && g.webgl.dataUrl && g.webgl.frameworkUrl && g.webgl.codeUrl);
+  const resolveGameAsset = (w, url) => {
+    const base = window.JTECH_ASSET_BASE ? window.JTECH_ASSET_BASE : (w.baseUrl || '');
+    return (/^https?:\/\//i.test(url) || url.startsWith('/')) ? url : base + url;
+  };
+
+  const inflightDataBlobs = new Map();
+  const progressListeners = new Map();
+
+  const openAssetDb = () => new Promise((resolveDb, rejectDb) => {
+    if (!window.indexedDB) {
+      rejectDb(new Error('No IndexedDB'));
+      return;
+    }
+    const req = indexedDB.open('jtech-webgl-cache', 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains('blobs')) {
+        req.result.createObjectStore('blobs');
+      }
+    };
+    req.onsuccess = () => resolveDb(req.result);
+    req.onerror = () => rejectDb(req.error);
+  });
+
+  const getCachedBlob = async key => {
+    try {
+      const db = await openAssetDb();
+      return await new Promise((res, rej) => {
+        const tx = db.transaction('blobs', 'readonly');
+        const req = tx.objectStore('blobs').get(key);
+        req.onsuccess = () => res(req.result || null);
+        req.onerror = () => rej(req.error);
+      });
+    } catch {
+      return null;
+    }
+  };
+
+  const setCachedBlob = async (key, blob) => {
+    try {
+      const db = await openAssetDb();
+      await new Promise((res, rej) => {
+        const tx = db.transaction('blobs', 'readwrite');
+        const req = tx.objectStore('blobs').put(blob, key);
+        req.onsuccess = () => res();
+        req.onerror = () => rej(req.error);
+      });
+    } catch {
+      // Ignore quota errors
+    }
+  };
+
+  const getOrDownloadDataBlob = (g, onProgress) => {
+    const w = g.webgl;
+    const cacheKey = `${g.id}@${w.productVersion || '0.1.0'}`;
+    if (onProgress) progressListeners.set(cacheKey, onProgress);
+
+    if (inflightDataBlobs.has(cacheKey)) {
+      return inflightDataBlobs.get(cacheKey);
+    }
+
+    const job = (async () => {
+      const cached = await getCachedBlob(cacheKey);
+      if (cached instanceof Blob && cached.size > 0) {
+        progressListeners.get(cacheKey)?.(75, Math.round(cached.size / 1048576), Math.round(cached.size / 1048576), true);
+        return cached;
+      }
+
+      const parts = w.dataParts;
+      const loadedPerPart = new Array(parts.length).fill(0);
+      const expectedTotal = w.dataSize || 1;
+      const totalMB = Math.round(expectedTotal / 1048576);
+
+      const buffers = await Promise.all(parts.map(async (partUrl, idx) => {
+        const res = await fetch(resolveGameAsset(w, partUrl));
+        if (!res.ok) throw new Error(`Failed to fetch ${partUrl} (${res.status})`);
+        if (!res.body || !res.body.getReader) {
+          const ab = await res.arrayBuffer();
+          loadedPerPart[idx] = ab.byteLength;
+          return ab;
+        }
+        const reader = res.body.getReader();
+        const chunks = [];
+        let received = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          received += value.byteLength;
+          loadedPerPart[idx] = received;
+          const sum = loadedPerPart.reduce((a, b) => a + b, 0);
+          const pct = Math.min(85, Math.round((sum / expectedTotal) * 85));
+          const mb = Math.round(sum / 1048576);
+          progressListeners.get(cacheKey)?.(pct, mb, totalMB, false);
+        }
+        const merged = new Uint8Array(received);
+        let offset = 0;
+        for (const c of chunks) {
+          merged.set(c, offset);
+          offset += c.byteLength;
+        }
+        return merged.buffer;
+      }));
+
+      const blob = new Blob(buffers, { type: 'application/octet-stream' });
+      await setCachedBlob(cacheKey, blob);
+      return blob;
+    })();
+
+    inflightDataBlobs.set(cacheKey, job);
+    job.finally(() => inflightDataBlobs.delete(cacheKey));
+    return job;
+  };
+
+  const preloadPlayableGames = () => {
+    const conn = navigator.connection;
+    if (conn && (conn.saveData || conn.effectiveType === '2g' || conn.effectiveType === 'slow-2g')) return;
+    const playable = games.filter(hasBuild);
+    if (!playable.length) return;
+
+    const run = async () => {
+      for (const g of playable) {
+        if (location.hash.startsWith('#play/')) return;
+        const w = g.webgl;
+        try {
+          await Promise.all([
+            fetch(resolveGameAsset(w, w.loaderUrl)).catch(() => {}),
+            fetch(resolveGameAsset(w, w.frameworkUrl)).catch(() => {}),
+            fetch(resolveGameAsset(w, w.codeUrl)).catch(() => {})
+          ]);
+          if (Array.isArray(w.dataParts) && w.dataParts.length) {
+            await getOrDownloadDataBlob(g);
+          }
+        } catch {
+          // Background preload is best-effort; Play view handles errors visibly
+        }
+      }
+    };
+
+    const schedule = () => {
+      if ('requestIdleCallback' in window) {
+        requestIdleCallback(() => setTimeout(run, 800), { timeout: 2500 });
+      } else {
+        setTimeout(run, 1500);
+      }
+    };
+
+    if (document.readyState === 'complete') schedule();
+    else window.addEventListener('load', schedule, { once: true });
+  };
   const escapeHtml = s => String(s || '').replace(/[&<>"']/g, c => ({
     '&': '&amp;',
     '<': '&lt;',
@@ -351,8 +500,7 @@
       </div>
     `;
 
-    const base = window.JTECH_ASSET_BASE ? window.JTECH_ASSET_BASE : (w.baseUrl || '');
-    const resolve = url => (/^https?:\/\//i.test(url) || url.startsWith('/')) ? url : base + url;
+    const resolve = url => resolveGameAsset(w, url);
 
     $('#fullscreenBtn').onclick = () => {
       const stage = $('#unityStage');
@@ -360,110 +508,24 @@
       else document.exitFullscreen?.();
     };
 
-    const openAssetDb = () => new Promise((resolveDb, rejectDb) => {
-      if (!window.indexedDB) {
-        rejectDb(new Error('No IndexedDB'));
-        return;
-      }
-      const req = indexedDB.open('jtech-webgl-cache', 1);
-      req.onupgradeneeded = () => {
-        if (!req.result.objectStoreNames.contains('blobs')) {
-          req.result.createObjectStore('blobs');
-        }
-      };
-      req.onsuccess = () => resolveDb(req.result);
-      req.onerror = () => rejectDb(req.error);
-    });
-
-    const getCachedBlob = async key => {
-      try {
-        const db = await openAssetDb();
-        return await new Promise((res, rej) => {
-          const tx = db.transaction('blobs', 'readonly');
-          const req = tx.objectStore('blobs').get(key);
-          req.onsuccess = () => res(req.result || null);
-          req.onerror = () => rej(req.error);
-        });
-      } catch {
-        return null;
-      }
-    };
-
-    const setCachedBlob = async (key, blob) => {
-      try {
-        const db = await openAssetDb();
-        await new Promise((res, rej) => {
-          const tx = db.transaction('blobs', 'readwrite');
-          const req = tx.objectStore('blobs').put(blob, key);
-          req.onsuccess = () => res();
-          req.onerror = () => rej(req.error);
-        });
-      } catch {
-        // Ignore quota errors
-      }
-    };
-
-    const loadChunkedDataUrl = async (parts, cacheKey, totalBytes) => {
-      const status = $('#unityStatus');
-      const bar = $('#unityProgress');
-      const cached = await getCachedBlob(cacheKey);
-      if (cached instanceof Blob && cached.size > 0) {
-        if (status) status.textContent = 'Loaded from local cache, starting WebGL...';
-        if (bar) bar.style.width = '75%';
-        return URL.createObjectURL(cached);
-      }
-
-      const loadedPerPart = new Array(parts.length).fill(0);
-      const expectedTotal = totalBytes || 1;
-      const totalMB = Math.round(expectedTotal / 1048576);
-
-      const buffers = await Promise.all(parts.map(async (partUrl, idx) => {
-        const res = await fetch(resolve(partUrl));
-        if (!res.ok) throw new Error(`Failed to fetch ${partUrl} (${res.status})`);
-        if (!res.body || !res.body.getReader) {
-          const ab = await res.arrayBuffer();
-          loadedPerPart[idx] = ab.byteLength;
-          return ab;
-        }
-        const reader = res.body.getReader();
-        const chunks = [];
-        let received = 0;
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          chunks.push(value);
-          received += value.byteLength;
-          loadedPerPart[idx] = received;
-          const sum = loadedPerPart.reduce((a, b) => a + b, 0);
-          const pct = Math.min(85, Math.round((sum / expectedTotal) * 85));
-          const mb = Math.round(sum / 1048576);
-          if (bar) bar.style.width = `${pct}%`;
-          if (status) status.textContent = `Downloading game assets (${mb} / ${totalMB} MB)...`;
-        }
-        const merged = new Uint8Array(received);
-        let offset = 0;
-        for (const c of chunks) {
-          merged.set(c, offset);
-          offset += c.byteLength;
-        }
-        return merged.buffer;
-      }));
-
-      const blob = new Blob(buffers, { type: 'application/octet-stream' });
-      setCachedBlob(cacheKey, blob);
-      return URL.createObjectURL(blob);
-    };
-
     const launchUnity = async (retried = false) => {
       let blobUrl = null;
+      const cacheKey = `${g.id}@${w.productVersion || '0.1.0'}`;
       try {
+        const status = $('#unityStatus');
+        const bar = $('#unityProgress');
         const resolvedDataUrl = Array.isArray(w.dataParts) && w.dataParts.length
-          ? (blobUrl = await loadChunkedDataUrl(
-              w.dataParts,
-              `${g.id}@${w.productVersion || '0.1.0'}`,
-              w.dataSize || 0
-            ))
+          ? (blobUrl = URL.createObjectURL(await getOrDownloadDataBlob(g, (pct, mb, totalMB, fromCache) => {
+              if (bar) bar.style.width = `${pct}%`;
+              if (status) {
+                status.textContent = fromCache
+                  ? 'Loaded from local cache, starting WebGL...'
+                  : `Downloading game assets (${mb} / ${totalMB} MB)...`;
+              }
+            })))
           : resolve(w.dataUrl);
+
+        progressListeners.delete(cacheKey);
 
         const cfg = {
           arguments: [],
@@ -626,6 +688,7 @@
   syncLibrary();
   route();
   initHeroAtmosphere();
+  preloadPlayableGames();
 
   window.addEventListener('hashchange', route);
 
