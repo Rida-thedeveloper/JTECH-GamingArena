@@ -19,7 +19,15 @@
   };
 
   const inflightDataBlobs = new Map();
+  const inflightRuntimeWarm = new Set();
   const progressListeners = new Map();
+  const preloadControllers = new Map();
+
+  const registerServiceWorker = () => {
+    if ('serviceWorker' in navigator && /^https?:$/i.test(location.protocol)) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  };
 
   const openAssetDb = () => new Promise((resolveDb, rejectDb) => {
     if (!window.indexedDB) {
@@ -64,7 +72,33 @@
     }
   };
 
-  const getOrDownloadDataBlob = (g, onProgress) => {
+  const abortOtherPreloads = activeGameId => {
+    for (const [id, ctrl] of preloadControllers.entries()) {
+      if (id !== activeGameId) {
+        ctrl.abort();
+        preloadControllers.delete(id);
+      }
+    }
+  };
+
+  const warmRuntimeFiles = (g, signal) => {
+    if (!hasBuild(g)) return Promise.resolve();
+    const w = g.webgl;
+    const key = g.id;
+    if (inflightRuntimeWarm.has(key)) return Promise.resolve();
+    inflightRuntimeWarm.add(key);
+
+    const urls = [w.loaderUrl, w.frameworkUrl, w.codeUrl];
+    if (!Array.isArray(w.dataParts) && w.dataUrl) urls.push(w.dataUrl);
+
+    return Promise.all(
+      urls.map(u => fetch(resolveGameAsset(w, u), { signal }).catch(() => {}))
+    ).finally(() => {
+      if (signal?.aborted) inflightRuntimeWarm.delete(key);
+    });
+  };
+
+  const getOrDownloadDataBlob = (g, onProgress, signal) => {
     const w = g.webgl;
     const cacheKey = `${g.id}@${w.productVersion || '0.1.0'}`;
     if (onProgress) progressListeners.set(cacheKey, onProgress);
@@ -86,7 +120,7 @@
       const totalMB = Math.round(expectedTotal / 1048576);
 
       const buffers = await Promise.all(parts.map(async (partUrl, idx) => {
-        const res = await fetch(resolveGameAsset(w, partUrl));
+        const res = await fetch(resolveGameAsset(w, partUrl), { signal });
         if (!res.ok) throw new Error(`Failed to fetch ${partUrl} (${res.status})`);
         if (!res.body || !res.body.getReader) {
           const ab = await res.arrayBuffer();
@@ -126,38 +160,52 @@
     return job;
   };
 
+  const preloadSingleGame = async g => {
+    if (!hasBuild(g)) return;
+    if (preloadControllers.has(g.id)) return;
+    const ctrl = new AbortController();
+    preloadControllers.set(g.id, ctrl);
+    try {
+      await warmRuntimeFiles(g, ctrl.signal);
+      if (Array.isArray(g.webgl.dataParts) && g.webgl.dataParts.length && !ctrl.signal.aborted) {
+        await getOrDownloadDataBlob(g, null, ctrl.signal);
+      }
+    } catch {
+      // Aborted or best-effort preload; Play view handles errors visibly
+    } finally {
+      preloadControllers.delete(g.id);
+    }
+  };
+
+  const prioritizeGamePreload = id => {
+    const g = gameById(id);
+    if (!hasBuild(g)) return;
+    const conn = navigator.connection;
+    if (conn && (conn.saveData || conn.effectiveType === '2g' || conn.effectiveType === 'slow-2g')) return;
+    abortOtherPreloads(g.id);
+    preloadSingleGame(g);
+  };
+
   const preloadPlayableGames = () => {
     const conn = navigator.connection;
     if (conn && (conn.saveData || conn.effectiveType === '2g' || conn.effectiveType === 'slow-2g')) return;
-    const playable = games.filter(hasBuild);
+    const playable = games
+      .filter(hasBuild)
+      .sort((a, b) => (a.webgl.dataSize || 20000000) - (b.webgl.dataSize || 20000000));
     if (!playable.length) return;
 
     const run = async () => {
       for (const g of playable) {
         if (location.hash.startsWith('#play/')) return;
-        const w = g.webgl;
-        try {
-          await Promise.all([
-            fetch(resolveGameAsset(w, w.loaderUrl)).catch(() => {}),
-            fetch(resolveGameAsset(w, w.frameworkUrl)).catch(() => {}),
-            fetch(resolveGameAsset(w, w.codeUrl)).catch(() => {})
-          ]);
-          if (Array.isArray(w.dataParts) && w.dataParts.length) {
-            await getOrDownloadDataBlob(g);
-          } else if (w.dataUrl) {
-            await fetch(resolveGameAsset(w, w.dataUrl)).catch(() => {});
-          }
-        } catch {
-          // Background preload is best-effort; Play view handles errors visibly
-        }
+        await preloadSingleGame(g);
       }
     };
 
     const schedule = () => {
       if ('requestIdleCallback' in window) {
-        requestIdleCallback(() => setTimeout(run, 800), { timeout: 2500 });
+        requestIdleCallback(() => setTimeout(run, 400), { timeout: 1500 });
       } else {
-        setTimeout(run, 1500);
+        setTimeout(run, 600);
       }
     };
 
@@ -394,6 +442,7 @@
       return;
     }
     showPage('detail');
+    prioritizeGamePreload(g.id);
     const playable = hasBuild(g);
     const isSaved = saved.has(g.id);
     const view = $('#view-detail');
@@ -504,6 +553,7 @@
     `;
 
     const resolve = url => resolveGameAsset(w, url);
+    abortOtherPreloads(g.id);
 
     $('#fullscreenBtn').onclick = () => {
       const stage = $('#unityStage');
@@ -511,22 +561,48 @@
       else document.exitFullscreen?.();
     };
 
+    const ensureLoaderScript = () => new Promise((res, rej) => {
+      const loaderSrc = resolve(w.loaderUrl);
+      if (window.createUnityInstance && loadedLoaderUrl === loaderSrc) {
+        res();
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = loaderSrc;
+      script.onload = () => {
+        loadedLoaderUrl = loaderSrc;
+        res();
+      };
+      script.onerror = () => rej(new Error('LOADER_NOT_FOUND'));
+      document.body.appendChild(script);
+    });
+
     const launchUnity = async (retried = false) => {
       let blobUrl = null;
       const cacheKey = `${g.id}@${w.productVersion || '0.1.0'}`;
       try {
         const status = $('#unityStatus');
         const bar = $('#unityProgress');
-        const resolvedDataUrl = Array.isArray(w.dataParts) && w.dataParts.length
-          ? (blobUrl = URL.createObjectURL(await getOrDownloadDataBlob(g, (pct, mb, totalMB, fromCache) => {
+
+        // Download loader, framework, wasm, and data chunks concurrently
+        const dataPromise = Array.isArray(w.dataParts) && w.dataParts.length
+          ? getOrDownloadDataBlob(g, (pct, mb, totalMB, fromCache) => {
               if (bar) bar.style.width = `${pct}%`;
               if (status) {
                 status.textContent = fromCache
                   ? 'Loaded from local cache, starting WebGL...'
                   : `Downloading game assets (${mb} / ${totalMB} MB)...`;
               }
-            })))
-          : resolve(w.dataUrl);
+            })
+          : Promise.resolve(null);
+
+        const [blob] = await Promise.all([
+          dataPromise,
+          ensureLoaderScript(),
+          warmRuntimeFiles(g)
+        ]);
+
+        const resolvedDataUrl = blob ? (blobUrl = URL.createObjectURL(blob)) : resolve(w.dataUrl);
 
         progressListeners.delete(cacheKey);
 
@@ -546,8 +622,6 @@
           const basePct = blobUrl ? 85 : 0;
           const span = blobUrl ? 15 : 100;
           const pct = Math.round(basePct + p * span);
-          const bar = $('#unityProgress');
-          const status = $('#unityStatus');
           if (bar) bar.style.width = `${pct}%`;
           if (status) {
             status.textContent = p < 0.9
@@ -561,6 +635,16 @@
       } catch (err) {
         if (blobUrl) URL.revokeObjectURL(blobUrl);
         const msg = String(err || '');
+        if (msg.includes('LOADER_NOT_FOUND')) {
+          const l = $('#unityLoading');
+          if (!l) return;
+          l.innerHTML = `
+            <h2>Loader file not found</h2>
+            <p>Check the loader URL configured for this game in games.js.</p>
+            <a class="secondary-button" href="#game/${g.id}">Back to game details</a>
+          `;
+          return;
+        }
         if (!retried && /subarray|UnityCache|cache/i.test(msg) && window.indexedDB) {
           indexedDB.deleteDatabase('jtech-webgl-cache');
           const req = indexedDB.deleteDatabase('UnityCache');
@@ -580,27 +664,7 @@
       }
     };
 
-    const loaderSrc = resolve(w.loaderUrl);
-    if (window.createUnityInstance && loadedLoaderUrl === loaderSrc) {
-      launchUnity();
-    } else {
-      const script = document.createElement('script');
-      script.src = loaderSrc;
-      script.onload = () => {
-        loadedLoaderUrl = loaderSrc;
-        launchUnity();
-      };
-      script.onerror = () => {
-        const l = $('#unityLoading');
-        if (!l) return;
-        l.innerHTML = `
-          <h2>Loader file not found</h2>
-          <p>Check the loader URL configured for this game in games.js.</p>
-          <a class="secondary-button" href="#game/${g.id}">Back to game details</a>
-        `;
-      };
-      document.body.appendChild(script);
-    }
+    launchUnity();
   }
 
   function openTrailer(g) {
@@ -694,7 +758,17 @@
   syncLibrary();
   route();
   initHeroAtmosphere();
+  registerServiceWorker();
   preloadPlayableGames();
+
+  let hoverPreloadTimer;
+  document.addEventListener('pointerenter', e => {
+    const target = e.target.closest?.('[data-play],[data-detail]');
+    if (!target) return;
+    const id = target.dataset.play || target.dataset.detail;
+    clearTimeout(hoverPreloadTimer);
+    hoverPreloadTimer = setTimeout(() => prioritizeGamePreload(id), 120);
+  }, true);
 
   window.addEventListener('hashchange', route);
 
