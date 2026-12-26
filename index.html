@@ -6,11 +6,12 @@
   <meta name="theme-color" content="#08090c" />
   <meta name="description" content="JTECH Gaming Arena — Curated browser-playable WebGL worlds, indie showcases, and interactive previews." />
   <title>JTECH Gaming Arena — Browser-Playable Worlds</title>
+  <link rel="icon" type="image/jpeg" href="./assets/jtech-logo.jpg" />
   <link rel="preconnect" href="https://images.unsplash.com" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=20261226c" />
+  <link rel="stylesheet" href="./styles.css?v=20261226p" />
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -18,16 +19,7 @@
   <header class="site-header" id="siteHeader">
     <div class="header-inner">
       <a class="brand" href="#discover" aria-label="JTECH Gaming Arena home">
-        <svg class="brand-svg" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-          <path d="M4 4H14V14H4V4Z" fill="#ff4d2e"/>
-          <path d="M16 4H24V12H16V4Z" fill="#f4f4f0"/>
-          <path d="M4 16H12V24H4V16Z" fill="#f4f4f0" fill-opacity="0.28"/>
-          <path d="M14 14H24V24H14V14Z" stroke="#f4f4f0" stroke-width="2"/>
-        </svg>
-        <span class="brand-copy">
-          <strong>JTECH</strong>
-          <span>Gaming Arena</span>
-        </span>
+        <img class="brand-logo" src="./assets/jtech-logo.jpg" alt="JTECH Gaming Arena" />
       </a>
 
       <nav class="top-nav" aria-label="Main navigation">
@@ -62,7 +54,9 @@
 
   <aside class="mobile-drawer" id="mobileDrawer" aria-label="Mobile navigation" aria-hidden="true">
     <div class="drawer-head">
-      <span class="brand-copy"><strong>JTECH</strong><span>Gaming Arena</span></span>
+      <a class="brand small-brand" href="#discover" aria-label="JTECH Gaming Arena home">
+        <img class="brand-logo" src="./assets/jtech-logo.jpg" alt="JTECH Gaming Arena" />
+      </a>
       <button class="icon-button" id="menuClose" aria-label="Close navigation">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="M18 6 6 18M6 6l12 12"/>
@@ -164,14 +158,8 @@
 
       <footer class="site-footer">
         <div class="wrap footer-inner">
-          <a class="brand small-brand" href="#discover">
-            <svg class="brand-svg" width="22" height="22" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-              <path d="M4 4H14V14H4V4Z" fill="#ff4d2e"/>
-              <path d="M16 4H24V12H16V4Z" fill="#f4f4f0"/>
-              <path d="M4 16H12V24H4V16Z" fill="#f4f4f0" fill-opacity="0.28"/>
-              <path d="M14 14H24V24H14V14Z" stroke="#f4f4f0" stroke-width="2"/>
-            </svg>
-            <span class="brand-copy"><strong>JTECH</strong><span>Gaming Arena</span></span>
+          <a class="brand small-brand" href="#discover" aria-label="JTECH Gaming Arena home">
+            <img class="brand-logo" src="./assets/jtech-logo.jpg" alt="JTECH Gaming Arena" />
           </a>
           <span class="footer-copy">© 2027 JTECH Gaming Arena. Browser-first interactive worlds.</span>
           <div class="footer-links">
