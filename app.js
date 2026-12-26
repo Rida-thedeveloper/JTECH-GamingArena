@@ -8,6 +8,7 @@
   let slideIndex = 0;
   let slideTimer;
   let toastTimer;
+  let loadedLoaderUrl = '';
 
   const saved = new Set(JSON.parse(localStorage.getItem('jtech-library') || '[]'));
   const gameById = id => games.find(g => g.id === id);
@@ -143,6 +144,8 @@
           ]);
           if (Array.isArray(w.dataParts) && w.dataParts.length) {
             await getOrDownloadDataBlob(g);
+          } else if (w.dataUrl) {
+            await fetch(resolveGameAsset(w, w.dataUrl)).catch(() => {});
           }
         } catch {
           // Background preload is best-effort; Play view handles errors visibly
@@ -578,12 +581,15 @@
     };
 
     const loaderSrc = resolve(w.loaderUrl);
-    if (window.createUnityInstance) {
+    if (window.createUnityInstance && loadedLoaderUrl === loaderSrc) {
       launchUnity();
     } else {
       const script = document.createElement('script');
       script.src = loaderSrc;
-      script.onload = launchUnity;
+      script.onload = () => {
+        loadedLoaderUrl = loaderSrc;
+        launchUnity();
+      };
       script.onerror = () => {
         const l = $('#unityLoading');
         if (!l) return;

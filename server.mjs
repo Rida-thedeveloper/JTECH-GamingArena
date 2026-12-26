@@ -40,9 +40,13 @@ const server = http.createServer((req, res) => {
     }
 
     const ext = path.extname(filePath).toLowerCase();
-    const isImmutableAsset = /\.(unityweb|wasm|data|mp4|jpeg|jpg|png|svg|ico)$/i.test(ext);
+    const isBr = filePath.toLowerCase().endsWith('.br');
+    const baseName = isBr ? filePath.slice(0, -3) : filePath;
+    const baseExt = path.extname(baseName).toLowerCase();
+    const isImmutableAsset = /\.(unityweb|wasm|data|br|mp4|jpeg|jpg|png|svg|ico)$/i.test(filePath);
     const headers = {
-      'Content-Type': mimeTypes[ext] || 'application/octet-stream',
+      'Content-Type': mimeTypes[baseExt] || mimeTypes[ext] || 'application/octet-stream',
+      ...(isBr ? { 'Content-Encoding': 'br' } : {}),
       'Access-Control-Allow-Origin': '*',
       'Accept-Ranges': 'bytes',
       'Cache-Control': isImmutableAsset
