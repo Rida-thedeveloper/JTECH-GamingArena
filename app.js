@@ -9,6 +9,61 @@
   let slideTimer;
   let toastTimer;
   let loadedLoaderUrl = '';
+  let activeUnityInstance = null;
+  let playSessionId = 0;
+  const trackedAudioContexts = new Set();
+
+  const wrapAudioContext = key => {
+    const NativeCtx = window[key];
+    if (!NativeCtx || NativeCtx.__jtechWrapped) return;
+    const WrappedCtx = function (...args) {
+      const ctx = new NativeCtx(...args);
+      trackedAudioContexts.add(ctx);
+      return ctx;
+    };
+    WrappedCtx.prototype = NativeCtx.prototype;
+    WrappedCtx.__jtechWrapped = true;
+    window[key] = WrappedCtx;
+  };
+  wrapAudioContext('AudioContext');
+  wrapAudioContext('webkitAudioContext');
+
+  const stopAllGameAudio = () => {
+    for (const ctx of trackedAudioContexts) {
+      try {
+        if (ctx.state !== 'closed') {
+          ctx.suspend?.().catch(() => {});
+          ctx.close?.().catch(() => {});
+        }
+      } catch {
+        // Ignore
+      }
+      trackedAudioContexts.delete(ctx);
+    }
+    document.querySelectorAll('audio, video').forEach(el => {
+      try {
+        el.pause();
+      } catch {
+        // Ignore
+      }
+    });
+  };
+
+  const teardownUnity = async () => {
+    playSessionId++;
+    const inst = activeUnityInstance;
+    activeUnityInstance = null;
+    if (inst && typeof inst.Quit === 'function') {
+      try {
+        await inst.Quit();
+      } catch {
+        // Ignore quit errors
+      }
+    }
+    stopAllGameAudio();
+    const playView = $('#view-play');
+    if (playView) playView.innerHTML = '';
+  };
 
   const saved = new Set(JSON.parse(localStorage.getItem('jtech-library') || '[]'));
   const gameById = id => games.find(g => g.id === id);
@@ -373,6 +428,14 @@
   }
 
   function showPage(name) {
+    if (name !== 'play') {
+      teardownUnity();
+    }
+    if (name !== 'detail') {
+      document.querySelectorAll('#view-detail video').forEach(v => {
+        try { v.pause(); } catch {}
+      });
+    }
     $$('.page-view').forEach(v => v.classList.add('hidden'));
     const el = $(`#view-${name}`);
     if (el) el.classList.remove('hidden');
@@ -510,12 +573,14 @@
     `;
   }
 
-  function showPlay(id) {
+  async function showPlay(id) {
     const g = gameById(id);
     if (!g) {
       location.hash = '#discover';
       return;
     }
+    await teardownUnity();
+    const mySession = playSessionId;
     showPage('play');
     const view = $('#view-play');
 
@@ -618,7 +683,8 @@
           devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5)
         };
 
-        await window.createUnityInstance($('#unityCanvas'), cfg, p => {
+        const instance = await window.createUnityInstance($('#unityCanvas'), cfg, p => {
+          if (mySession !== playSessionId) return;
           const basePct = blobUrl ? 85 : 0;
           const span = blobUrl ? 15 : 100;
           const pct = Math.round(basePct + p * span);
@@ -631,6 +697,12 @@
         });
 
         if (blobUrl) URL.revokeObjectURL(blobUrl);
+        if (mySession !== playSessionId) {
+          instance?.Quit?.().catch(() => {});
+          stopAllGameAudio();
+          return;
+        }
+        activeUnityInstance = instance;
         $('#unityLoading')?.classList.add('gone');
       } catch (err) {
         if (blobUrl) URL.revokeObjectURL(blobUrl);
