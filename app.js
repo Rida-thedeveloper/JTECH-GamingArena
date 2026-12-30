@@ -5,6 +5,7 @@
   const $$ = s => [...document.querySelectorAll(s)];
 
   let activeFilter = 'All games';
+  let lastBrowseHash = '#discover';
   let slideIndex = 0;
   let slideTimer;
   let toastTimer;
@@ -461,6 +462,10 @@
       showPlay(parts[1]);
       return;
     }
+    const browsePage = ['discover', 'all-games', 'categories', 'about', 'library', 'recently-added'].includes(page)
+      ? page
+      : 'discover';
+    lastBrowseHash = `#${browsePage}`;
     if (page === 'all-games') {
       renderAll(activeFilter, $('#searchInput').value);
       showPage(page);
@@ -518,7 +523,7 @@
     view.innerHTML = `
       <div class="detail-hero" style="--detail-image:url('${g.cover}')">
         <div class="wrap">
-          <button class="back-link" type="button" onclick="history.back()">← Back</button>
+          <button class="back-link" type="button" data-back-browse>← Back</button>
           <div class="detail-hero-copy">
             <div class="hero-meta">
               <span class="hero-genre">${escapeHtml(g.genre)}</span>
@@ -850,6 +855,11 @@
   window.addEventListener('hashchange', route);
 
   document.addEventListener('click', e => {
+    const backBrowse = e.target.closest('[data-back-browse]');
+    if (backBrowse) {
+      location.hash = lastBrowseHash || '#discover';
+      return;
+    }
     const detail = e.target.closest('[data-detail]');
     if (detail) {
       location.hash = `#game/${detail.dataset.detail}`;
