@@ -405,12 +405,13 @@
       (!q || `${g.title} ${g.genre} ${g.category} ${g.description}`.toLowerCase().includes(q))
     );
 
+    const countText = `${list.length} ${list.length === 1 ? 'game' : 'games'}`;
     const countEl = $('#resultsCount');
-    if (countEl) {
-      countEl.textContent = `${list.length} ${list.length === 1 ? 'game' : 'games'}`;
-    }
+    if (countEl) countEl.textContent = countText;
+    const discoverCountEl = $('#discoverResultsCount');
+    if (discoverCountEl) discoverCountEl.textContent = countText;
 
-    $('#allGameGrid').innerHTML = list.length
+    const html = list.length
       ? list.map((g, i) => card(g, i)).join('')
       : `
         <div class="empty-state">
@@ -419,6 +420,11 @@
           <button class="secondary-button" data-clear-search>Clear filters</button>
         </div>
       `;
+
+    const allGrid = $('#allGameGrid');
+    if (allGrid) allGrid.innerHTML = html;
+    const discoverGrid = $('#discoverAllGameGrid');
+    if (discoverGrid) discoverGrid.innerHTML = html;
   }
 
   function setDrawerOpen(open) {
@@ -822,12 +828,12 @@
   renderHero();
   resetAutoplay();
   renderRail('#featuredRail', games.filter(g => g.featured));
-  renderRail('#trendingRail', [...games].reverse());
-  renderCategories('#categoryGrid');
   renderCategories('#categoryGridPage');
-  $('#filterRow').innerHTML = ['All games', ...categories]
+  const filterChipsHtml = ['All games', ...categories]
     .map(c => `<button type="button" class="filter-chip ${c === 'All games' ? 'active' : ''}" data-filter="${escapeHtml(c)}">${escapeHtml(c)}</button>`)
     .join('');
+  if ($('#filterRow')) $('#filterRow').innerHTML = filterChipsHtml;
+  if ($('#discoverFilterRow')) $('#discoverFilterRow').innerHTML = filterChipsHtml;
   renderAll();
   syncLibrary();
   route();
@@ -863,7 +869,7 @@
       saved.has(id) ? saved.delete(id) : saved.add(id);
       syncLibrary();
       renderRail('#featuredRail', games.filter(g => g.featured));
-      renderRail('#trendingRail', [...games].reverse());
+      renderAll(activeFilter, $('#searchInput').value);
       toast(saved.has(id) ? 'Saved to your library' : 'Removed from your library');
       route();
       return;
