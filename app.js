@@ -369,7 +369,7 @@
       <p>${escapeHtml(g.description)}</p>
       <div class="hero-actions">
         <button class="primary-button" data-play="${g.id}" ${playable ? '' : 'disabled title="This game is not playable yet"'}>
-          <span>▶</span> ${playable ? 'Play now' : 'Coming soon'}
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg> ${playable ? 'Play now' : 'Coming soon'}
         </button>
         <button class="secondary-button" data-detail="${g.id}">Explore game</button>
         ${g.videoUrl ? `<button class="trailer-button" data-trailer="${g.id}"><span>▷</span> Watch trailer</button>` : ''}
@@ -534,7 +534,7 @@
             <h1>${escapeHtml(g.title)}</h1>
             <div class="hero-actions">
               <button class="primary-button" data-play="${g.id}" ${playable ? '' : 'disabled'}>
-                <span>▶</span> ${playable ? 'Play now' : 'Build coming soon'}
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg> ${playable ? 'Play now' : 'Build coming soon'}
               </button>
               <button class="secondary-button" data-save="${g.id}">
                 ${isSaved ? '♥ Saved in library' : '♡ Save to library'}

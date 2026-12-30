@@ -1158,7 +1158,10 @@ button, a {
 }
 
 .game-grid .game-card {
+  width: 100%;
   min-width: 0;
+  max-width: none;
+  flex: none;
 }
 
 .category-grid-page {
@@ -1790,27 +1793,71 @@ button, a {
   }
 
   .hero {
-    min-height: calc(100svh - var(--header-h));
+    min-height: auto;
+  }
+
+  .hero-image {
+    bottom: auto;
+    height: clamp(220px, 56vw, 320px);
+    background-position: center center;
+    transform: none;
+  }
+
+  .hero-shade {
+    bottom: auto;
+    height: clamp(222px, 57vw, 322px);
+    background:
+      linear-gradient(180deg, rgba(8, 9, 12, 0.56) 0%, rgba(8, 9, 12, 0.16) 45%, #08090c 100%);
   }
 
   .hero-inner {
-    padding-block: 24px 28px;
+    padding-block: 14px 24px;
+    gap: clamp(92px, 24vw, 150px);
+  }
+
+  .hero-content {
+    max-width: 100%;
   }
 
   .hero-content h1 {
-    font-size: clamp(34px, 10vw, 52px);
+    font-size: clamp(32px, 9.5vw, 48px);
+    margin: 8px 0 8px;
   }
 
   .hero-content p {
-    font-size: 14.5px;
+    font-size: 14px;
+    line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 
   .hero-actions {
-    gap: 10px;
+    width: 100%;
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .hero-actions .primary-button,
+  .hero-actions .secondary-button,
+  .hero-actions .trailer-button {
+    flex: 1 1 calc(50% - 4px);
+    min-height: 42px;
+    padding: 0 12px;
+    font-size: 13px;
+    justify-content: center;
+  }
+
+  .hero-actions .trailer-button {
+    flex: 1 1 100%;
+    border-color: var(--line-strong);
+    background: rgba(255, 255, 255, 0.05);
   }
 
   .hero-switcher {
     gap: 8px;
+    margin-top: 6px;
   }
 
   .hero-dots {
@@ -1828,10 +1875,10 @@ button, a {
     gap: 10px;
   }
 
-  .game-card {
-    flex-basis: 72vw;
+  .rail .game-card {
+    flex: 0 0 72vw;
     min-width: 210px;
-    max-width: 255px;
+    max-width: 260px;
   }
 
   .filter-bar {
@@ -1841,27 +1888,46 @@ button, a {
 
   .filter-row {
     width: 100%;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-    padding-bottom: 4px;
-  }
-
-  .filter-row::-webkit-scrollbar {
-    display: none;
+    flex-wrap: wrap;
+    gap: 6px;
   }
 
   .filter-chip {
-    flex-shrink: 0;
-    white-space: nowrap;
-    min-height: 36px;
-    padding: 0 12px;
+    min-height: 34px;
+    padding: 0 11px;
+    font-size: 12.5px;
   }
 
   .game-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 18px 12px;
+    gap: 16px 12px;
+  }
+
+  .game-grid .game-card {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    flex: none;
+    gap: 8px;
+  }
+
+  .card-badges {
+    top: 7px;
+    left: 7px;
+    gap: 4px;
+  }
+
+  .game-badge {
+    padding: 3px 6px;
+    font-size: 9.5px;
+  }
+
+  .card-title {
+    font-size: 14px;
+  }
+
+  .card-meta {
+    font-size: 11.5px;
   }
 
   .category-grid,
@@ -1985,19 +2051,9 @@ button, a {
     height: 36px;
   }
 
+@media (max-width: 340px) {
   .game-grid {
     grid-template-columns: 1fr;
-  }
-
-  .hero-actions {
-    width: 100%;
-  }
-
-  .hero-actions .primary-button,
-  .hero-actions .secondary-button,
-  .hero-actions .trailer-button {
-    flex: 1 1 auto;
-    justify-content: center;
   }
 }
 
