@@ -634,51 +634,29 @@ button, a {
 
 .hero-dots {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
 }
 
-.hero-thumb-btn {
-  width: 112px;
-  padding: 5px;
-  border-radius: var(--radius-md);
-  background: rgba(16, 18, 23, 0.82);
-  border: 1px solid var(--line);
-  backdrop-filter: blur(10px);
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  text-align: left;
+.hero-dot-btn {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+  border: 0;
   cursor: pointer;
-  transition: border-color 0.18s ease, transform 0.18s ease, background 0.18s ease;
+  transition: width 0.2s ease, background 0.2s ease;
 }
 
-.hero-thumb-btn:hover {
-  border-color: var(--line-strong);
-  transform: translateY(-2px);
+.hero-dot-btn:hover {
+  background: rgba(255, 255, 255, 0.56);
 }
 
-.hero-thumb-btn.current {
-  border-color: var(--accent);
-  background: rgba(23, 26, 34, 0.94);
-}
-
-.hero-thumb-btn img {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-  border-radius: 4px;
-  display: block;
-}
-
-.hero-thumb-btn span {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.hero-dot-btn.current {
+  width: 24px;
+  background: var(--accent);
 }
 
 .hero-arrows {
@@ -1678,29 +1656,11 @@ button, a {
 
   .hero-dots {
     gap: 6px;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    max-width: calc(100% - 88px);
-  }
-
-  .hero-dots::-webkit-scrollbar {
-    display: none;
-  }
-
-  .hero-thumb-btn {
-    flex-shrink: 0;
-    width: 56px;
-    padding: 4px;
   }
 
   .hero-arrows button {
     width: 36px;
     height: 36px;
-  }
-
-  .hero-thumb-btn span {
-    display: none;
   }
 
   .game-card {

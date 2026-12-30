@@ -1,6 +1,6 @@
 (() => {
-  const games = window.JTECH_GAMES || [];
-  const categories = [...new Set(games.map(g => g.category))];
+  const games = (window.JTECH_GAMES || []).filter(Boolean);
+  const categories = [...new Set(games.map(g => g.category).filter(Boolean))];
   const $ = s => document.querySelector(s);
   const $$ = s => [...document.querySelectorAll(s)];
 
@@ -378,14 +378,11 @@
     $('#heroDots').innerHTML = picks.map((item, i) => `
       <button
         type="button"
-        class="hero-thumb-btn ${i === slideIndex ? 'current' : ''}"
+        class="hero-dot-btn ${i === slideIndex ? 'current' : ''}"
         data-slide="${i}"
         aria-label="Show ${escapeHtml(item.title)}"
         aria-pressed="${i === slideIndex ? 'true' : 'false'}"
-      >
-        <img src="${item.thumb}" alt="" loading="lazy" />
-        <span>${escapeHtml(item.title)}</span>
-      </button>
+      ></button>
     `).join('');
   }
 
