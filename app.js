@@ -278,7 +278,8 @@
 
   function syncLibrary() {
     localStorage.setItem('jtech-library', JSON.stringify([...saved]));
-    $('#libraryCount').textContent = saved.size;
+    const countEl = $('#libraryCount');
+    if (countEl) countEl.textContent = saved.size;
     const mobileCount = $('#mobileLibraryCount');
     if (mobileCount) mobileCount.textContent = saved.size;
   }
@@ -366,7 +367,7 @@
       <h1>${escapeHtml(g.title)}</h1>
       <p>${escapeHtml(g.description)}</p>
       <div class="hero-actions">
-        <button class="primary-button" data-play="${g.id}" ${playable ? '' : 'disabled title="A WebGL build has not been added yet"'}>
+        <button class="primary-button" data-play="${g.id}" ${playable ? '' : 'disabled title="This game is not playable yet"'}>
           <span>▶</span> ${playable ? 'Play now' : 'Coming soon'}
         </button>
         <button class="secondary-button" data-detail="${g.id}">Explore game</button>
@@ -546,7 +547,7 @@
         <section class="detail-main">
           <div class="detail-heading">
             <h2>About ${escapeHtml(g.title)}</h2>
-            <p>${escapeHtml(g.description)} ${playable ? 'Launch directly in your browser using the JTECH WebGL stage.' : 'Key art and controls are ready; gameplay will unlock once the WebGL build is published.'}</p>
+            <p>${escapeHtml(g.description)} ${playable ? 'Launch directly in your browser using the JTECH instant player.' : 'Key art and controls are ready; gameplay will unlock soon.'}</p>
           </div>
 
           <div class="preview-block">
@@ -567,7 +568,7 @@
             <span class="panel-title">Specifications</span>
             <div class="info-row"><span>Genre</span><b>${escapeHtml(g.genre)}</b></div>
             <div class="info-row"><span>Category</span><b>${escapeHtml(g.category)}</b></div>
-            <div class="info-row"><span>Platform</span><b>Browser WebGL</b></div>
+            <div class="info-row"><span>Platform</span><b>Browser</b></div>
             <div class="info-row"><span>Status</span><b class="${playable ? 'available' : 'pending'}">${playable ? 'Playable now' : 'Coming soon'}</b></div>
             ${g.team ? `<div class="info-row info-row-stack"><span>Created by</span><b>${escapeHtml(g.team)}</b></div>` : ''}
           </div>
@@ -597,7 +598,7 @@
         <div class="play-unavailable">
           <a class="back-link" href="#game/${g.id}">← Back to ${escapeHtml(g.title)}</a>
           <h1>${escapeHtml(g.title)}</h1>
-          <p>This title does not have a Unity WebGL build connected yet. Add the build URLs in <code>games.js</code> when the hosted files are ready.</p>
+          <p>This title is not playable in the browser yet. Add the game files in <code>games.js</code> when ready.</p>
           <a class="primary-button" href="#game/${g.id}">View game details</a>
         </div>
       `;
@@ -616,7 +617,7 @@
         <div class="unity-loading" id="unityLoading">
           <h2>${escapeHtml(g.title)}</h2>
           <div class="progress-track"><i id="unityProgress"></i></div>
-          <span id="unityStatus">Preparing WebGL runtime...</span>
+          <span id="unityStatus">Preparing game...</span>
         </div>
       </div>
       <div class="player-footer">
@@ -663,7 +664,7 @@
               if (bar) bar.style.width = `${pct}%`;
               if (status) {
                 status.textContent = fromCache
-                  ? 'Loaded from local cache, starting WebGL...'
+                  ? 'Loaded from local cache, starting game...'
                   : `Downloading game assets (${mb} / ${totalMB} MB)...`;
               }
             })
@@ -699,8 +700,8 @@
           if (bar) bar.style.width = `${pct}%`;
           if (status) {
             status.textContent = p < 0.9
-              ? (blobUrl ? `Preparing WebGL runtime (${pct}%)...` : `Downloading game assets (${pct}%)...`)
-              : 'Compiling WebGL & initializing...';
+              ? (blobUrl ? `Preparing game (${pct}%)...` : `Downloading game assets (${pct}%)...`)
+              : 'Starting game & initializing...';
           }
         });
 
@@ -827,7 +828,7 @@
   // Initialize
   renderHero();
   resetAutoplay();
-  renderRail('#featuredRail', games.filter(g => g.featured));
+  renderRail('#featuredRail', [...games.filter(g => g.featured)].reverse());
   renderCategories('#categoryGridPage');
   const filterChipsHtml = ['All games', ...categories]
     .map(c => `<button type="button" class="filter-chip ${c === 'All games' ? 'active' : ''}" data-filter="${escapeHtml(c)}">${escapeHtml(c)}</button>`)
@@ -868,7 +869,7 @@
       const id = save.dataset.save;
       saved.has(id) ? saved.delete(id) : saved.add(id);
       syncLibrary();
-      renderRail('#featuredRail', games.filter(g => g.featured));
+      renderRail('#featuredRail', [...games.filter(g => g.featured)].reverse());
       renderAll(activeFilter, $('#searchInput').value);
       toast(saved.has(id) ? 'Saved to your library' : 'Removed from your library');
       route();
