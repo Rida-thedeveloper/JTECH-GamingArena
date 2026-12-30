@@ -340,7 +340,7 @@
   }
 
   function getHeroPicks() {
-    const excluded = new Set(['delivery-game', 'nova-7']);
+    const excluded = new Set(['delivery-game', 'nova-7', 'deep-signal', 'the-last-exit']);
     const customThumb = g => typeof g.cover === 'string' && g.cover.startsWith('./assets/');
     const picks = games.filter(g => g.featured && !excluded.has(g.id) && customThumb(g));
     return picks.length ? picks : games.filter(g => g.featured && !excluded.has(g.id));
