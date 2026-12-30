@@ -530,7 +530,6 @@
               </span>
             </div>
             <h1>${escapeHtml(g.title)}</h1>
-            <p>${escapeHtml(g.description)}</p>
             <div class="hero-actions">
               <button class="primary-button" data-play="${g.id}" ${playable ? '' : 'disabled'}>
                 <span>▶</span> ${playable ? 'Play now' : 'Build coming soon'}
