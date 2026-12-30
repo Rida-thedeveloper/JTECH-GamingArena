@@ -1338,6 +1338,16 @@ button, a {
   font-weight: 600;
 }
 
+.info-row-stack {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.info-row-stack b {
+  line-height: 1.45;
+}
+
 .info-row .available {
   color: var(--mint);
 }

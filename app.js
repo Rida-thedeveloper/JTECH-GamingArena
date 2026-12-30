@@ -562,6 +562,7 @@
             <div class="info-row"><span>Category</span><b>${escapeHtml(g.category)}</b></div>
             <div class="info-row"><span>Platform</span><b>Browser WebGL</b></div>
             <div class="info-row"><span>Status</span><b class="${playable ? 'available' : 'pending'}">${playable ? 'Playable now' : 'Coming soon'}</b></div>
+            ${g.team ? `<div class="info-row info-row-stack"><span>Created by</span><b>${escapeHtml(g.team)}</b></div>` : ''}
           </div>
 
           <div class="info-panel">
