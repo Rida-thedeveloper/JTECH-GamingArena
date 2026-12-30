@@ -1198,6 +1198,39 @@ button, a {
 }
 
 /* About Page */
+.about-story {
+  max-width: 780px;
+  margin-top: 24px;
+  padding: 28px 30px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  display: grid;
+  gap: 16px;
+}
+
+.about-story p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.75;
+  color: var(--muted);
+}
+
+.about-story strong {
+  color: var(--text);
+}
+
+.about-tagline {
+  padding-top: 8px;
+  font-size: 18px !important;
+  color: var(--accent) !important;
+  letter-spacing: 0.01em;
+}
+
+.about-tagline strong {
+  color: var(--accent);
+}
+
 .about-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
