@@ -340,9 +340,10 @@
   }
 
   function getHeroPicks() {
-    return [...games.filter(g => g.featured)]
-      .sort((a, b) => Number(hasBuild(b)) - Number(hasBuild(a)))
-      .slice(0, 3);
+    const excluded = new Set(['delivery-game', 'nova-7']);
+    const customThumb = g => typeof g.cover === 'string' && g.cover.startsWith('./assets/');
+    const picks = games.filter(g => g.featured && !excluded.has(g.id) && customThumb(g));
+    return picks.length ? picks : games.filter(g => g.featured && !excluded.has(g.id));
   }
 
   function renderHero() {
@@ -353,7 +354,7 @@
     const playable = hasBuild(g);
 
     $('#heroImage').style.backgroundImage = `url("${g.cover}")`;
-    $('#heroCounter').textContent = `0${slideIndex + 1} / 0${picks.length}`;
+    $('#heroCounter').textContent = `${String(slideIndex + 1).padStart(2, '0')} / ${String(picks.length).padStart(2, '0')}`;
 
     $('#heroContent').innerHTML = `
       <div class="hero-meta">
